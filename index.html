@@ -33,7 +33,17 @@ li button{width:auto;padding:4px 8px;font-size:.85rem}
 </style>
 </head>
 <body>
-<main>
+<form id="lock" style="max-width:22rem;margin:auto;padding:40px 16px">
+<h1 id="lt">লগইন</h1>
+<input id="uid" placeholder="ইউজার আইডি" aria-label="ইউজার আইডি" autocomplete="username" autocapitalize="none" required>
+<input id="pw" type="password" placeholder="পাসওয়ার্ড" aria-label="পাসওয়ার্ড" autocomplete="current-password" required>
+<input id="pw2" type="password" placeholder="পাসওয়ার্ড আবার লিখুন" aria-label="পাসওয়ার্ড আবার লিখুন" autocomplete="new-password">
+<button class="on" id="go">প্রবেশ করুন</button>
+<p id="lm" role="alert"></p>
+<button type="button" id="forgot">পাসওয়ার্ড ভুলে গেছি</button>
+</form>
+<main hidden>
+<button type="button" id="out">লক করুন</button>
 <h1>দৈনিক হিসাব</h1>
 <input type="month" id="month" aria-label="মাস">
 <label style="display:block;margin:6px 0"><input type="checkbox" id="all" style="width:auto"> সব মাস একসাথে</label>
@@ -129,6 +139,31 @@ $("file").onchange=async()=>{const f=$("file").files[0];if(!f)return;
   }catch(e){alert("ফাইলটি পড়া যায়নি। সঠিক ব্যাকআপ ফাইল বেছে নিন।")}
   $("file").value=""};
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
+</script>
+<script>
+(()=>{
+const g=id=>document.getElementById(id),KEY="hisab-login";
+let saved=null;try{saved=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!saved){g("lt").textContent="নতুন আইডি ও পাসওয়ার্ড তৈরি করুন";g("go").textContent="তৈরি করুন";g("forgot").hidden=true}
+else g("pw2").hidden=true;
+const hex=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,"0")).join("");
+async function hash(pw,salt){const k=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveBits"]);
+return hex(await crypto.subtle.deriveBits({name:"PBKDF2",salt:new TextEncoder().encode(salt),iterations:100000,hash:"SHA-256"},k,256))}
+function open_(){g("lock").hidden=true;document.querySelector("main").hidden=false;g("lock").reset()}
+g("lock").onsubmit=async e=>{e.preventDefault();
+const u=g("uid").value.trim(),pw=g("pw").value;
+try{
+if(!saved){
+if(!u||pw.length<4){g("lm").textContent="আইডি দিন, পাসওয়ার্ড অন্তত ৪ অক্ষরের হতে হবে।";return}
+if(pw!==g("pw2").value){g("lm").textContent="দুটি পাসওয়ার্ড মেলেনি।";return}
+const salt=hex(crypto.getRandomValues(new Uint8Array(16)));
+const next={u,salt,h:await hash(pw,salt)};localStorage.setItem(KEY,JSON.stringify(next));saved=next;open_();
+}else if(u===saved.u&&await hash(pw,saved.salt)===saved.h){g("lm").textContent="";open_()}
+else g("lm").textContent="আইডি বা পাসওয়ার্ড ভুল।";
+}catch(err){g("lm").textContent="লগইন করা যায়নি, আবার চেষ্টা করুন।"}};
+g("forgot").onclick=()=>{if(confirm("নতুন পাসওয়ার্ড দিতে হলে এই ফোনের সব হিসাব মুছে যাবে। ব্যাকআপ ফাইল থাকলে পরে ফিরিয়ে আনা যাবে। মুছবেন?")){localStorage.removeItem(KEY);localStorage.removeItem("hisab");location.reload()}};
+g("out").onclick=()=>location.reload();
+})();
 </script>
 </body>
 </html>
